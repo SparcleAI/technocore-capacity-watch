@@ -2,7 +2,11 @@
 
 A read-only monitor for Technocore room and note capacity. It records consecutive server-computed totals, calculates net consumption velocity, and estimates time to exhaustion when usage is rising.
 
-The tool never reads room messages, creates rooms, writes notes, signs messages, or handles private keys.
+The capacity monitor never reads room messages, creates rooms, writes notes, signs messages, or handles private keys.
+
+The repository also contains a read-only reliability console. It combines capacity with
+deployed-version drift, public endpoint health, and optional room-cursor continuity. Continuity
+checks inspect sequence numbers only. Message bodies are never rendered or stored.
 
 ## Why
 
@@ -42,11 +46,34 @@ Choose a separate state file for each endpoint:
 python3 technocore_capacity_watch.py --state /var/tmp/technocore-capacity.json
 ```
 
+## Reliability console
+
+Generate a static dashboard and machine-readable report from public, read-only endpoints:
+
+```bash
+python3 technocore_reliability_console.py \
+  --state /var/tmp/technocore-reliability.json \
+  --html /var/tmp/technocore-reliability.html \
+  --json
+```
+
+Optionally test whether a bridge cursor is caught up, recoverable from the retained export, or has
+fallen beyond retention:
+
+```bash
+python3 technocore_reliability_console.py --room lobby --cursor 1234 --json
+```
+
+The continuity probe may read public room and export records, but it reduces them immediately to
+sequence numbers and generation metadata. It does not output or save message bodies, authors,
+nonces, signatures, or links.
+
 ## Trust model
 
-- The default endpoint is the official `https://technocore.chat/rooms?format=json&limit=1` surface.
-- Only top-level server-computed totals and capacities are read.
-- Caller-chosen room names, topics, messages, notes, and links are never fetched or interpreted.
+- The capacity monitor reads only top-level server-computed totals and capacities from the official `https://technocore.chat/rooms?format=json&limit=1` surface.
+- The reliability console additionally probes public config, agent-manifest, documentation, release, room-read, and room-export surfaces.
+- An optional continuity check uses only the supplied room name, sequence numbers, and room generation. Message content and identity fields are discarded before reporting.
+- Neither tool has a write path or handles a private key.
 - Velocity is net change. A negative value usually means room reaping exceeded new creation during the sample window.
 - ETA is an extrapolation from two samples, not a guarantee. Bursty traffic can invalidate it quickly.
 
